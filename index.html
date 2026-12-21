@@ -1,0 +1,1793 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phonevilai Cut Pro — CapCut-Grade Web Video Editor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;700;800&family=Noto+Sans+Lao:wght@400;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg-app: #090b10;
+      --bg-panel: #11151f;
+      --border: #232a3b;
+    }
+    * { box-sizing: border-box; user-select: none; }
+    input, textarea, select { user-select: text; }
+    body {
+      margin: 0;
+      background: var(--bg-app);
+      color: #f1f5f9;
+      font-family: 'Prompt', 'Kanit', 'Noto Sans Lao', sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    ::-webkit-scrollbar { width: 10px; height: 12px; }
+    ::-webkit-scrollbar-track { background: #0d111a; }
+    ::-webkit-scrollbar-thumb {
+      background: #3b4761;
+      border-radius: 999px;
+      border: 2px solid #0d111a;
+    }
+    ::-webkit-scrollbar-thumb:hover { background: #60a5fa; }
+
+    .clip-item {
+      position: absolute;
+      top: 4px;
+      bottom: 4px;
+      border-radius: 6px;
+      overflow: hidden;
+      cursor: grab;
+      display: flex;
+      align-items: center;
+      border: 1.5px solid transparent;
+    }
+    .clip-item:active { cursor: grabbing; }
+    .clip-item.selected {
+      border-color: #facc15 !important;
+      box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.35);
+      z-index: 25;
+    }
+    .trim-handle {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 14px;
+      cursor: ew-resize;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255,255,255,0.08);
+      opacity: 0.7;
+    }
+    .trim-handle:hover, .clip-item.selected .trim-handle {
+      opacity: 1;
+      background: rgba(250, 204, 21, 0.45);
+    }
+    .trim-handle::after {
+      content: "||";
+      font-size: 9px;
+      font-weight: 800;
+      color: #fff;
+      letter-spacing: -1px;
+    }
+    .trim-left { left: 0; border-right: 1px solid rgba(255,255,255,0.2); }
+    .trim-right { right: 0; border-left: 1px solid rgba(255,255,255,0.2); }
+
+    .trans-btn {
+      position: absolute;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      background: #1e293b;
+      border: 2px solid #facc15;
+      color: #facc15;
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 45;
+      cursor: pointer;
+    }
+    #trim-tooltip {
+      position: fixed;
+      pointer-events: none;
+      background: #facc15;
+      color: #090b10;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      z-index: 9999;
+      display: none;
+    }
+    #preview-canvas { cursor: grab; }
+    #preview-canvas:active { cursor: grabbing; }
+  </style>
+</head>
+<body>
+
+  <!-- TOP HEADER -->
+  <header class="h-12 bg-[#0f131c] border-b border-[#232a3b] px-3 flex items-center justify-between shrink-0 z-50">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center font-extrabold text-black text-sm shadow">PV</div>
+      <div>
+        <div class="text-sm font-bold leading-none">Phonevilai Cut Pro</div>
+        <div class="text-[10px] text-emerald-400 mt-0.5" id="autosave-status">● พร้อมใช้งาน (Auto-Save เปิดอยู่)</div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5">
+      <button onclick="undo()" title="Undo (Ctrl+Z)" class="px-2.5 py-1 rounded bg-[#1b2232] hover:bg-[#273147] text-xs border border-[#2d374e]">↩ Undo</button>
+      <button onclick="redo()" title="Redo (Ctrl+Y)" class="px-2.5 py-1 rounded bg-[#1b2232] hover:bg-[#273147] text-xs border border-[#2d374e]">↪ Redo</button>
+      <div class="w-px h-5 bg-[#232a3b] mx-1"></div>
+      <select id="aspect-select" onchange="changeAspectRatio(this.value)" class="bg-[#1b2232] border border-[#2d374e] rounded px-2 py-1 text-xs outline-none">
+        <option value="16:9">16:9 YouTube</option>
+        <option value="9:16">9:16 Shorts / TikTok</option>
+      </select>
+      <button onclick="saveProjectJSON()" class="px-2.5 py-1 rounded bg-[#1b2232] hover:bg-[#273147] text-xs border border-[#2d374e]">💾 Save</button>
+      <label class="px-2.5 py-1 rounded bg-[#1b2232] hover:bg-[#273147] text-xs border border-[#2d374e] cursor-pointer">
+        📂 Load
+        <input type="file" accept=".json" class="hidden" onchange="loadProjectJSON(event)" />
+      </label>
+      <button onclick="openExportModal()" class="ml-1 px-4 py-1.5 rounded-lg bg-gradient-to-r from-amber-400 to-orange-500 hover:brightness-110 text-black font-bold text-xs shadow-lg">
+        ⬇ Export วิดีโอ
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <div class="flex-1 flex min-h-0 overflow-hidden">
+
+    <!-- LEFT PANEL -->
+    <aside class="w-80 bg-[#11151f] border-r border-[#232a3b] flex flex-col shrink-0 overflow-y-auto p-3 gap-3">
+
+      <!-- Media Upload -->
+      <section class="bg-[#171c28] rounded-xl p-2.5 border border-[#252d40]">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-xs font-bold text-amber-400">📁 นำเข้าสื่อ (Media)</h3>
+          <button onclick="sortVisualsByName()" class="text-[10px] px-2 py-0.5 rounded bg-blue-600/30 hover:bg-blue-600/50 text-blue-200 border border-blue-500/40">เรียง 1→20</button>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <label class="flex flex-col items-center justify-center p-2 rounded-lg bg-[#0f131c] hover:bg-[#1e2638] border border-dashed border-[#3b4761] cursor-pointer text-center">
+            <span class="text-sm">🖼️🎬</span>
+            <span class="text-[11px] font-medium mt-0.5">เพิ่มรูป/วิดีโอ (V1)</span>
+            <input type="file" accept="image/*,video/*" multiple class="hidden" onchange="handleImageUpload(event)" />
+          </label>
+          <label class="flex flex-col items-center justify-center p-2 rounded-lg bg-[#0f131c] hover:bg-[#1e2638] border border-dashed border-emerald-600/60 cursor-pointer text-center">
+            <span class="text-sm">🎙️</span>
+            <span class="text-[11px] font-medium mt-0.5">เสียงพากย์ (A1)</span>
+            <input type="file" accept="audio/*" class="hidden" onchange="handleVoiceoverUpload(event)" />
+          </label>
+          <label class="col-span-2 flex items-center justify-center gap-2 p-1.5 rounded-lg bg-[#0f131c] hover:bg-[#1e2638] border border-dashed border-purple-500/50 cursor-pointer">
+            <span class="text-xs">🎵 เพิ่มเพลงประกอบ (A2 / BGM)</span>
+            <input type="file" accept="audio/*" class="hidden" onchange="handleBGMUpload(event)" />
+          </label>
+        </div>
+        <div id="media-summary" class="text-[10px] text-slate-400 mt-2">ยังไม่ได้นำเข้าไฟล์</div>
+      </section>
+
+      <!-- Voice Analysis & Sync -->
+      <section class="bg-[#171c28] rounded-xl p-2.5 border border-emerald-500/30">
+        <div class="flex items-center justify-between mb-1.5">
+          <h3 class="text-xs font-bold text-emerald-400">📊 วิเคราะห์เสียงพากย์ (A1)</h3>
+          <span id="speech-count-badge" class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">0 ช่วง</span>
+        </div>
+        <div class="flex items-center justify-between text-[10px] text-slate-300 mb-1">
+          <span>ความไวจับเสียงเงียบ (Threshold)</span>
+          <span id="threshold-val">0.030</span>
+        </div>
+        <input id="silence-threshold" type="range" min="0.005" max="0.12" step="0.005" value="0.03"
+          oninput="document.getElementById('threshold-val').textContent=parseFloat(this.value).toFixed(3)"
+          class="w-full accent-emerald-400 mb-2" />
+        <div class="grid grid-cols-1 gap-1.5">
+          <button onclick="analyzeVoiceoverAndSync()" class="w-full py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow">
+            วิเคราะห์เสียง + จัดรูป & ซับให้ตรงจังหวะ
+          </button>
+          <button onclick="extendLastVisualToAudio()" class="w-full py-1 rounded bg-[#0f131c] hover:bg-[#1e2638] text-[10px] text-emerald-300 border border-emerald-500/40">
+            ↔ ยืดภาพสุดท้ายให้จบพร้อมเสียงพากย์
+          </button>
+        </div>
+      </section>
+
+      <!-- Auto 2-Line Subtitle Generator -->
+      <section class="bg-[#171c28] rounded-xl p-2.5 border border-amber-500/30 flex flex-col gap-2">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-bold text-amber-300">💬 ซับ 2 บรรทัด (30–40 ตัวอักษร)</h3>
+          <span class="text-[10px] text-slate-400" id="sub-line-count">0 ชุด</span>
+        </div>
+        <textarea id="script-input" rows="5" placeholder="วางสคริปต์เล่าเรื่องที่นี่... ระบบจะกันคำเชื่อมท้ายบรรทัด กันคำเดียวหล่น และไฮไลต์ชื่อคน/สถานที่เต็มคำให้อัตโนมัติ"
+          class="w-full bg-[#0d111a] border border-[#2c364d] rounded-lg p-2 text-xs leading-relaxed outline-none focus:border-amber-400"></textarea>
+
+        <div>
+          <label class="text-[10px] text-slate-400 block mb-0.5">ชื่อคน / สถานที่เพิ่มเติม (คั่นด้วยลูกน้ำ ,)</label>
+          <input id="custom-keywords" type="text" placeholder="เช่น ฟูเกต์, พระเจ้าหลุยส์ที่ 14, ดาร์ตาญัง, แวร์ซาย"
+            class="w-full bg-[#0d111a] border border-[#2c364d] rounded px-2 py-1 text-[11px] outline-none focus:border-amber-400" />
+        </div>
+
+        <button onclick="generateAutoSubtitles()" class="w-full py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-black text-xs font-bold shadow">
+          ✨ สร้างซับต่อเนื่อง + ไฮไลต์ชื่อเต็มตัว
+        </button>
+
+        <div class="grid grid-cols-2 gap-1.5">
+          <button id="tap-sync-btn" onclick="toggleTapSync()" class="py-1.5 rounded-lg bg-sky-600/30 hover:bg-sky-600/50 text-sky-200 border border-sky-500/40 text-[10px] font-bold">
+            ⏱️ เคาะ Space ตัดซับ
+          </button>
+          <div class="flex gap-1">
+            <button onclick="shiftAllSubtitles(-0.2)" class="flex-1 py-1 rounded bg-[#0f131c] hover:bg-[#222a3d] text-[10px] border border-[#2e3852]">-0.2s</button>
+            <button onclick="shiftAllSubtitles(0.2)" class="flex-1 py-1 rounded bg-[#0f131c] hover:bg-[#222a3d] text-[10px] border border-[#2e3852]">+0.2s</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- BGM & Auto-Ducking -->
+      <section class="bg-[#171c28] rounded-xl p-2.5 border border-purple-500/30">
+        <div class="flex items-center justify-between mb-1">
+          <h3 class="text-xs font-bold text-purple-300">🎵 เพลงประกอบ (A2 / BGM)</h3>
+          <label class="flex items-center gap-1 text-[10px] text-purple-200 cursor-pointer">
+            <input type="checkbox" id="ducking-toggle" checked class="accent-purple-400" /> Auto-Ducking
+          </label>
+        </div>
+        <div class="flex items-center justify-between text-[10px] text-slate-300">
+          <span>ความดังเพลงประกอบ</span>
+          <span id="bgm-vol-label">12%</span>
+        </div>
+        <input id="bgm-volume" type="range" min="0" max="1" step="0.02" value="0.12"
+          oninput="document.getElementById('bgm-vol-label').textContent=Math.round(this.value*100)+'%'; state.bgmVolume=parseFloat(this.value);"
+          class="w-full accent-purple-400" />
+      </section>
+    </aside>
+
+    <!-- CENTER PANEL: PREVIEW CANVAS -->
+    <main class="flex-1 flex flex-col min-w-0 bg-[#07090e] relative">
+      <div class="flex-1 flex items-center justify-center p-3 overflow-hidden relative">
+        <canvas id="preview-canvas" width="1280" height="720" class="max-w-full max-h-full rounded-lg shadow-2xl border border-[#232a3b] bg-black"></canvas>
+        <div id="tap-sync-banner" class="hidden absolute top-4 left-1/2 -translate-x-1/2 bg-sky-500 text-black font-bold text-xs px-4 py-1.5 rounded-full shadow-lg">
+          🎯 โหมด Tap-to-Sync: กด Spacebar เพื่อเปลี่ยนไปซับถัดไป (Esc เพื่อหยุด)
+        </div>
+      </div>
+
+      <!-- Transport Controls -->
+      <div class="h-11 bg-[#0f131c] border-t border-[#232a3b] px-4 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <span id="timecode-display" class="font-mono text-xs text-amber-400 font-bold">00:00.0</span>
+          <span class="text-xs text-slate-500">/</span>
+          <span id="duration-display" class="font-mono text-xs text-slate-400">00:00.0</span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button onclick="seekTo(0)" class="p-1.5 rounded hover:bg-[#1e2638] text-xs" title="ไปหน้าสุด">⏮</button>
+          <button id="play-btn" onclick="togglePlay()" class="w-9 h-7 rounded-lg bg-amber-400 hover:bg-amber-300 text-black font-bold text-xs flex items-center justify-center">▶</button>
+          <button onclick="seekTo(state.duration)" class="p-1.5 rounded hover:bg-[#1e2638] text-xs" title="ไปท้ายสุด">⏭</button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <span class="text-[10px] text-slate-400">ความเร็ว</span>
+          <select id="speed-select" onchange="state.playbackRate=parseFloat(this.value)" class="bg-[#1b2232] border border-[#2d374e] rounded px-1.5 py-0.5 text-[11px]">
+            <option value="0.5">0.5x</option>
+            <option value="1" selected>1x</option>
+            <option value="1.5">1.5x</option>
+            <option value="2">2x</option>
+          </select>
+        </div>
+      </div>
+    </main>
+
+    <!-- RIGHT PANEL: INSPECTOR -->
+    <aside class="w-72 bg-[#11151f] border-l border-[#232a3b] flex flex-col shrink-0 overflow-y-auto p-3 gap-3">
+      <div class="flex items-center justify-between border-b border-[#232a3b] pb-2">
+        <h3 class="text-xs font-bold text-slate-200">🎛️ ปรับแต่งรายการที่เลือก</h3>
+        <button onclick="deleteSelected()" class="text-[10px] px-2 py-0.5 rounded bg-red-600/20 hover:bg-red-600/40 text-red-300 border border-red-500/40">🗑 ลบ</button>
+      </div>
+
+      <div id="inspector-empty" class="text-xs text-slate-500 text-center py-4">
+        คลิกเลือกรูปภาพ (V1) หรือซับ (T1) เพื่อปรับแต่ง หรือคลิกลากซับบนจอพรีวิวได้เลย
+      </div>
+
+      <!-- Visual Clip Inspector -->
+      <div id="inspector-visual" class="hidden flex flex-col gap-2.5">
+        <div class="text-xs font-bold text-blue-300 truncate" id="insp-v-name">Image</div>
+
+        <div>
+          <label class="text-[10px] text-slate-400 block mb-1">ความยาวคลิป (แก้เฉพาะรูปนี้)</label>
+          <div class="grid grid-cols-5 gap-1">
+            <button onclick="nudgeSelectedDuration(-1)" class="py-1 rounded bg-[#1d2435] hover:bg-[#2a344c] text-[10px]">-1s</button>
+            <button onclick="nudgeSelectedDuration(-0.5)" class="py-1 rounded bg-[#1d2435] hover:bg-[#2a344c] text-[10px]">-0.5</button>
+            <div id="insp-v-dur" class="flex items-center justify-center text-[11px] font-mono text-amber-400 font-bold">5.0s</div>
+            <button onclick="nudgeSelectedDuration(0.5)" class="py-1 rounded bg-[#1d2435] hover:bg-[#2a344c] text-[10px]">+0.5</button>
+            <button onclick="nudgeSelectedDuration(1)" class="py-1 rounded bg-[#1d2435] hover:bg-[#2a344c] text-[10px]">+1s</button>
+          </div>
+        </div>
+
+        <div>
+          <label class="text-[10px] text-slate-400 block mb-1">การจัดวางสัดส่วนภาพ</label>
+          <select id="insp-v-fit" onchange="updateSelectedVisual('fit', this.value)" class="w-full bg-[#0f131c] border border-[#2c364d] rounded px-2 py-1 text-xs">
+            <option value="cover">Fill (ขยายเต็มจอ)</option>
+            <option value="contain">Fit (พอดีภาพ มีขอบดำ)</option>
+            <option value="blur">Blur BG (พื้นหลังเบลอ)</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="text-[10px] text-slate-400 block mb-1">การเคลื่อนไหว (Zoom / Motion)</label>
+          <select id="insp-v-motion" onchange="updateSelectedVisual('motion', this.value)" class="w-full bg-[#0f131c] border border-[#2c364d] rounded px-2 py-1 text-xs">
+            <option value="none">นิ่ง (None)</option>
+            <option value="zoom-out">ซูมออกช้าๆ (Zoom Out)</option>
+            <option value="zoom-in">ซูมเข้าช้าๆ (Zoom In)</option>
+            <option value="pan-left">แพนซ้าย (Pan Left)</option>
+            <option value="pan-right">แพนขวา (Pan Right)</option>
+          </select>
+        </div>
+
+        <!-- Video Audio Controls (Shown only for video clips) -->
+        <div id="insp-video-audio" class="hidden p-2 rounded-lg bg-[#0f131c] border border-blue-500/30 flex flex-col gap-1.5">
+          <div class="flex items-center justify-between">
+            <label class="flex items-center gap-1.5 text-[10px] text-blue-200 cursor-pointer">
+              <input type="checkbox" id="insp-v-muted" checked onchange="updateSelectedVisual('muted', this.checked)" class="accent-amber-400" />
+              ปิดเสียงต้นฉบับของคลิปวิดีโอ
+            </label>
+            <span id="insp-v-vol-val" class="text-[10px] font-mono text-amber-300">100%</span>
+          </div>
+          <input id="insp-v-volume" type="range" min="0" max="1" step="0.05" value="1"
+            oninput="updateSelectedVisual('volume', parseFloat(this.value)); document.getElementById('insp-v-vol-val').textContent=Math.round(this.value*100)+'%';"
+            class="w-full accent-blue-400" />
+        </div>
+
+        <button onclick="duplicateSelected()" class="w-full py-1.5 rounded bg-[#1d2435] hover:bg-[#2a344c] text-xs border border-[#2f3b56]">📄 ทำซ้ำรายการนี้ (Duplicate)</button>
+      </div>
+
+      <!-- Subtitle Inspector -->
+      <div id="inspector-sub" class="hidden flex flex-col gap-2.5">
+        <div class="text-xs font-bold text-amber-300">ซับไตเติล (T1)</div>
+        <textarea id="insp-s-text" rows="3" oninput="updateSelectedSubText(this.value)"
+          class="w-full bg-[#0d111a] border border-[#2c364d] rounded p-2 text-xs leading-relaxed outline-none focus:border-amber-400"></textarea>
+
+        <div>
+          <label class="text-[10px] text-slate-400 block mb-1">คลิกคำเพื่อเปิด/ปิด สีเหลือง (ระบบจำคำที่แก้เอง)</label>
+          <div id="insp-s-tokens" class="flex flex-wrap gap-1"></div>
+        </div>
+
+        <div>
+          <label class="text-[10px] text-slate-400 block mb-1">ความยาวซับ</label>
+          <div class="grid grid-cols-5 gap-1">
+            <button onclick="nudgeSelectedDuration(-1)" class="py-1 rounded bg-[#1d2435] hover:bg-[#2a344c] text-[10px]">-1s</button>
+            <button onclick="nudgeSelectedDuration(-0.5)" class="py-1 rounded bg-[#1d2435] hover:bg-[#2a344c] text-[10px]">-0.5</button>
+            <div id="insp-s-dur" class="flex items-center justify-center text-[11px] font-mono text-amber-400 font-bold">3.0s</div>
+            <button onclick="nudgeSelectedDuration(0.5)" class="py-1 rounded bg-[#1d2435] hover:bg-[#2a344c] text-[10px]">+0.5</button>
+            <button onclick="nudgeSelectedDuration(1)" class="py-1 rounded bg-[#1d2435] hover:bg-[#2a344c] text-[10px]">+1s</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Global Subtitle Style & Position (with Center Snap!) -->
+      <section class="mt-auto bg-[#171c28] rounded-xl p-2.5 border border-[#252d40] flex flex-col gap-2">
+        <h4 class="text-[11px] font-bold text-slate-200">🎨 ตำแหน่ง & สไตล์ซับทั้งหมด</h4>
+
+        <div class="grid grid-cols-3 gap-1">
+          <button onclick="setSubPos(50, 18)" class="py-1 rounded bg-[#0f131c] hover:bg-amber-400 hover:text-black text-[10px] border border-[#2c364d]">⬆ บน</button>
+          <button onclick="setSubPos(50, 50)" class="py-1 rounded bg-[#0f131c] hover:bg-amber-400 hover:text-black text-[10px] border border-[#2c364d]">🎯 กลาง</button>
+          <button onclick="setSubPos(50, 86)" class="py-1 rounded bg-[#0f131c] hover:bg-amber-400 hover:text-black text-[10px] border border-[#2c364d]">⬇ ล่าง</button>
+        </div>
+
+        <div>
+          <div class="flex justify-between text-[10px] text-slate-400">
+            <span>ขนาดฟอนต์ (กันล้นจออัตโนมัติ)</span>
+            <span id="sub-font-val">36px</span>
+          </div>
+          <input type="range" id="sub-font-slider" min="22" max="60" value="36"
+            oninput="state.subStyle.fontSize=parseInt(this.value); document.getElementById('sub-font-val').textContent=this.value+'px'; saveStylePreset(); renderFrame();"
+            class="w-full accent-amber-400" />
+        </div>
+
+        <div>
+          <div class="flex justify-between text-[10px] text-slate-400">
+            <span>แนวตั้ง (Y)</span>
+            <span id="sub-y-val">86%</span>
+          </div>
+          <input type="range" id="sub-y-slider" min="10" max="94" value="86"
+            oninput="state.subStyle.yPercent=snapCenter(parseInt(this.value)); document.getElementById('sub-y-val').textContent=state.subStyle.yPercent+'%'; showTempGuides(); renderFrame();"
+            class="w-full accent-amber-400" />
+        </div>
+
+        <div>
+          <div class="flex justify-between text-[10px] text-slate-400">
+            <span>แนวนอน (X)</span>
+            <span id="sub-x-val">50%</span>
+          </div>
+          <input type="range" id="sub-x-slider" min="15" max="85" value="50"
+            oninput="state.subStyle.xPercent=snapCenter(parseInt(this.value)); document.getElementById('sub-x-val').textContent=state.subStyle.xPercent+'%'; showTempGuides(); renderFrame();"
+            class="w-full accent-amber-400" />
+        </div>
+
+        <label class="flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer">
+          <input type="checkbox" id="sub-bg-check" checked onchange="state.subStyle.bgBox=this.checked; saveStylePreset(); renderFrame();" class="accent-amber-400" />
+          พื้นหลังดำโปร่งแสง (ซ่อนเองเมื่อไม่มีคำ)
+        </label>
+      </section>
+    </aside>
+  </div>
+
+  <!-- BOTTOM TIMELINE -->
+  <section class="h-64 bg-[#0d111a] border-t border-[#232a3b] flex flex-col shrink-0 select-none">
+    <div class="h-9 bg-[#121723] border-b border-[#232a3b] px-3 flex items-center justify-between gap-2 shrink-0 overflow-x-auto">
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="ripple-btn" onclick="toggleRippleMode()" class="px-2 py-1 rounded bg-amber-400 text-black border border-amber-300 text-[10px] font-bold">
+          🔗 Ripple: ON
+        </button>
+        <button id="select-all-btn" onclick="toggleSelectAll()" class="px-2 py-1 rounded bg-[#1d2435] hover:bg-[#2a344c] text-slate-200 border border-[#323f59] text-[10px] font-bold">
+          ☑ เลือกทั้งหมด
+        </button>
+        <button onclick="openAllTransitionModal()" class="px-2 py-1 rounded bg-amber-400/20 hover:bg-amber-400/35 text-amber-300 border border-amber-400/40 text-[10px] font-bold">
+          ✨ Transition ทั้งหมด
+        </button>
+        <button onclick="applyMotionAll('alt')" class="px-2 py-1 rounded bg-blue-500/20 hover:bg-blue-500/35 text-blue-200 border border-blue-400/40 text-[10px] font-bold">
+          🎥 สลับ ซูมออก-เข้า ทุกรูป
+        </button>
+        <button onclick="applyMotionAll('zoom-in')" class="px-2 py-1 rounded bg-[#1d2435] hover:bg-[#2a344c] text-blue-200 border border-[#323f59] text-[10px]">
+          🔍 ซูมเข้าหมด
+        </button>
+        <button onclick="applyMotionAll('zoom-out')" class="px-2 py-1 rounded bg-[#1d2435] hover:bg-[#2a344c] text-blue-200 border border-[#323f59] text-[10px]">
+          🔎 ซูมออกหมด
+        </button>
+        <button onclick="splitAtPlayhead()" class="px-2 py-1 rounded bg-[#1d2435] hover:bg-[#2a344c] text-slate-200 border border-[#323f59] text-[10px]">
+          ✂️ ตัดแยก (S)
+        </button>
+        <button onclick="packVisualsTight()" class="px-2 py-1 rounded bg-[#1d2435] hover:bg-[#2a344c] text-emerald-200 border border-[#323f59] text-[10px]">
+          🧲 เรียงชิด V1
+        </button>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button onclick="scrollTimelineEdge('start')" class="px-2 py-0.5 rounded bg-[#1b2232] hover:bg-[#273147] text-[10px]">⏮ หน้าสุด</button>
+        <button onclick="scrollTimelineEdge('end')" class="px-2 py-0.5 rounded bg-[#1b2232] hover:bg-[#273147] text-[10px]">⏭ ท้ายสุด</button>
+        <span class="text-[10px] text-slate-400 ml-1">ซูม</span>
+        <input id="zoom-slider" type="range" min="10" max="140" value="40"
+          oninput="state.pxPerSec=parseInt(this.value); renderTimeline();"
+          class="w-20 accent-amber-400" />
+      </div>
+    </div>
+
+    <div id="timeline-viewport" class="flex-1 relative overflow-hidden bg-[#0b0e16]">
+      <div id="playhead" class="absolute top-0 bottom-0 w-0.5 bg-amber-400 z-[60] pointer-events-none" style="left: 50%; transform: translateX(-50%); box-shadow: 0 0 8px rgba(250, 204, 21, 0.7);">
+        <div class="w-3 h-3 bg-amber-400 -ml-[5px] rotate-45 -mt-1.5 rounded-xs"></div>
+      </div>
+      <div id="timeline-scroll" class="w-full h-full overflow-x-auto overflow-y-auto relative">
+        <div id="timeline-inner" class="relative min-w-full" style="height: 205px;">
+          <canvas id="ruler-canvas" height="24" class="sticky top-0 left-0 z-30 bg-[#121723] border-b border-[#232a3b] cursor-pointer"></canvas>
+
+          <div class="relative flex flex-col">
+            <!-- T1 -->
+            <div class="h-11 border-b border-[#1c2333] relative flex items-center">
+              <div class="sticky left-0 z-40 h-full w-20 bg-[#141a26] border-r border-[#232a3b] flex items-center justify-center gap-1 text-[10px] font-bold text-amber-300 shrink-0">
+                <span>T1 ซับ</span>
+                <button onclick="toggleLock('t1')" id="lock-t1" class="text-[10px] opacity-60 hover:opacity-100">🔓</button>
+              </div>
+              <div id="lane-t1" class="relative h-full flex-1"></div>
+            </div>
+
+            <!-- V1 -->
+            <div class="h-14 border-b border-[#1c2333] relative flex items-center">
+              <div class="sticky left-0 z-40 h-full w-20 bg-[#141a26] border-r border-[#232a3b] flex items-center justify-center text-[10px] font-bold text-blue-300 shrink-0">V1 ภาพ</div>
+              <div id="lane-v1" class="relative h-full flex-1"></div>
+            </div>
+
+            <!-- A1 -->
+            <div class="h-12 border-b border-[#1c2333] relative flex items-center">
+              <div class="sticky left-0 z-40 h-full w-20 bg-[#141a26] border-r border-[#232a3b] flex items-center justify-center text-[10px] font-bold text-emerald-300 shrink-0">A1 เสียง</div>
+              <div id="lane-a1" class="relative h-full flex-1 overflow-hidden">
+                <canvas id="waveform-canvas" height="48" class="block"></canvas>
+              </div>
+            </div>
+
+            <!-- A2 -->
+            <div class="h-10 border-b border-[#1c2333] relative flex items-center">
+              <div class="sticky left-0 z-40 h-full w-20 bg-[#141a26] border-r border-[#232a3b] flex items-center justify-center text-[10px] font-bold text-purple-300 shrink-0">A2 เพลง</div>
+              <div id="lane-a2" class="relative h-full flex-1 flex items-center">
+                <div id="bgm-bar" class="hidden absolute top-1 bottom-1 left-0 bg-purple-600/35 border border-purple-400/60 rounded px-2 flex items-center text-[10px] text-purple-200 truncate">BGM</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="trim-tooltip">0.0s</div>
+
+  <!-- TRANSITION MODAL -->
+  <div id="trans-modal" class="hidden fixed inset-0 bg-black/75 z-[100] flex items-center justify-center p-4">
+    <div class="bg-[#141925] border border-[#2c3750] rounded-2xl p-5 w-full max-w-md shadow-2xl">
+      <h3 class="text-sm font-bold text-amber-400 mb-3">✨ เลือกเอฟเฟกต์รอยต่อ (Transition)</h3>
+      <div class="grid grid-cols-2 gap-2 mb-3">
+        <button onclick="applyTransitionChoice('push-left')" class="p-2.5 rounded-lg bg-[#1d2538] hover:bg-amber-400 hover:text-black text-xs font-bold border border-[#2f3c57]">⬅ เลื่อนซ้าย</button>
+        <button onclick="applyTransitionChoice('push-right')" class="p-2.5 rounded-lg bg-[#1d2538] hover:bg-amber-400 hover:text-black text-xs font-bold border border-[#2f3c57]">➡ เลื่อนขวา</button>
+        <button onclick="applyTransitionChoice('crossfade')" class="p-2.5 rounded-lg bg-[#1d2538] hover:bg-amber-400 hover:text-black text-xs font-bold border border-[#2f3c57]">🌫 ละลายซ้อน</button>
+        <button onclick="applyTransitionChoice('none')" class="p-2.5 rounded-lg bg-[#1d2538] hover:bg-red-500/80 text-xs font-bold border border-[#2f3c57]">ไม่มีเอฟเฟกต์ (Cut)</button>
+      </div>
+      <div class="flex items-center justify-between text-xs mb-4">
+        <span class="text-slate-300">ระยะเวลารอยต่อ:</span>
+        <select id="trans-dur-select" class="bg-[#0d111a] border border-[#2f3c57] rounded px-2 py-1">
+          <option value="0.3">0.3s</option>
+          <option value="0.5" selected>0.5s</option>
+          <option value="0.8">0.8s</option>
+        </select>
+      </div>
+      <button onclick="document.getElementById('trans-modal').classList.add('hidden')" class="w-full py-2 rounded-lg bg-[#232d42] hover:bg-[#313f5c] text-xs font-bold">ปิด</button>
+    </div>
+  </div>
+
+  <!-- EXPORT MODAL -->
+  <div id="export-modal" class="hidden fixed inset-0 bg-black/80 z-[100] flex items-center justify-center p-4">
+    <div class="bg-[#141925] border border-[#2c3750] rounded-2xl p-5 w-full max-w-xl shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base font-bold text-amber-400">🎬 Export วิดีโอ (MP4 / WebM)</h3>
+        <button onclick="closeExportModal()" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+
+      <div id="export-setup">
+        <div id="pre-export-summary" class="text-xs bg-[#0d111a] border border-[#2c3750] rounded-lg p-3 mb-3 text-slate-300"></div>
+        <div class="flex gap-2">
+          <button onclick="startExport()" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-black font-bold text-sm hover:brightness-110">🚀 เริ่มเรนเดอร์วิดีโอ</button>
+          <button onclick="closeExportModal()" class="px-4 py-2.5 rounded-xl bg-[#232d42] text-xs font-bold">ยกเลิก</button>
+        </div>
+      </div>
+
+      <div id="export-progress" class="hidden py-4 text-center">
+        <div class="w-full h-3 bg-[#0d111a] rounded-full overflow-hidden mb-2 border border-[#2c3750]">
+          <div id="export-bar" class="h-full bg-amber-400 transition-all" style="width: 0%"></div>
+        </div>
+        <div id="export-status-text" class="text-xs text-amber-300 font-bold">กำลังเรนเดอร์... 0%</div>
+      </div>
+
+      <div id="export-result" class="hidden flex flex-col gap-3">
+        <div class="text-xs text-emerald-400 font-bold">✅ เรนเดอร์เสร็จแล้ว! กดจุด 3 จุด (⋮) บนตัวเล่นวิดีโอเพื่อดาวน์โหลด หรือกดปุ่มด้านล่าง</div>
+        <video id="export-video-preview" controls class="w-full max-h-64 rounded-lg bg-black border border-[#2c3750]"></video>
+        <div class="flex gap-2">
+          <a id="export-download-link" download="phonevilai_cut_pro.mp4" class="flex-1 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black text-center font-bold text-sm">
+            ⬇️ ดาวน์โหลดไฟล์วิดีโอ
+          </a>
+          <button onclick="closeExportModal()" class="px-4 py-2.5 rounded-xl bg-[#232d42] text-xs font-bold">ปิด</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const HEADER_W = 80;
+    const state = {
+      aspect: '16:9',
+      pxPerSec: 40,
+      currentTime: 0,
+      duration: 30,
+      isPlaying: false,
+      playbackRate: 1,
+      ripple: true,
+      selectAll: false,
+      locks: { t1: false },
+      visuals: [],
+      subtitles: [], // { id, text, lines, manualHighlights: Set, start, duration }
+      voiceBuffer: null,
+      voiceUrl: null,
+      voiceName: '',
+      speechSegments: [],
+      bgmBuffer: null,
+      bgmUrl: null,
+      bgmName: '',
+      bgmVolume: 0.12,
+      selected: null,
+      selectedIds: new Set(),
+      rippleMode: true,
+      subStyle: { fontSize: 36, xPercent: 50, yPercent: 86, bgBox: true },
+      showGuides: false,
+      draggingSub: false,
+      tapSync: { active: false, index: 0 },
+      transTarget: 'all'
+    };
+
+    let historyStack = [], redoStack = [], guideTimer = null, isProgrammaticScroll = false;
+    let audioCtx = null, voiceAudio = new Audio(), bgmAudio = new Audio();
+    bgmAudio.loop = true;
+
+    // Expanded Full-Entity dictionary (People & Places)
+    const BASE_ENTITIES = [
+      'พระเจ้าหลุยส์ที่ 14', 'พระเจ้าหลุยส์', 'นิโกลาส์ ฟูเกต์', 'ฟูเกต์', 'ดาร์ตาญัง',
+      'พระราชวังแวร์ซาย', 'แวร์ซาย', 'วอกซ์-เลอ-วิกอมต์', 'ประเทศฝรั่งเศส', 'ฝรั่งเศส',
+      'ปารีส', 'บาสตีย์', 'ขงเบ้ง', 'สุมาอี้', 'จิวยี่', 'โจโฉ', 'เล่าปี่', 'CIA', 'KGB'
+    ];
+    // Words that must NEVER end a subtitle chunk
+    const TRAILING_STOP_WORDS = new Set(['ใน','ที่','ของ','กับ','และ','แต่','เพราะ','ว่า','โดย','เพื่อ','หัวหน้า','แห่ง','ซึ่ง','จาก','ให้','เป็น','คือ']);
+
+    const canvas = document.getElementById('preview-canvas');
+    const ctx = canvas.getContext('2d');
+    const tlScroll = document.getElementById('timeline-scroll');
+    const trimTooltip = document.getElementById('trim-tooltip');
+
+    const getCenterOffset = () => Math.max(0, (tlScroll.clientWidth || 600) / 2);
+
+    const naturalCompare = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+    const snapCenter = v => (Math.abs(v - 50) <= 3 ? 50 : v);
+
+    function showTempGuides() {
+      state.showGuides = true;
+      clearTimeout(guideTimer);
+      guideTimer = setTimeout(() => { state.showGuides = false; renderFrame(); }, 900);
+    }
+
+    function setSubPos(x, y) {
+      state.subStyle.xPercent = x;
+      state.subStyle.yPercent = y;
+      document.getElementById('sub-x-slider').value = x;
+      document.getElementById('sub-y-slider').value = y;
+      document.getElementById('sub-x-val').textContent = x + '%';
+      document.getElementById('sub-y-val').textContent = y + '%';
+      saveStylePreset();
+      showTempGuides();
+      renderFrame();
+    }
+
+    function saveStylePreset() {
+      try { localStorage.setItem('pv_sub_style', JSON.stringify(state.subStyle)); } catch(e) {}
+    }
+
+    // ---------- HISTORY ----------
+    function snapshotState() {
+      return JSON.stringify({
+        visuals: state.visuals.map(v => ({ ...v, img: null })),
+        subtitles: state.subtitles.map(s => ({ ...s, manualHighlights: Array.from(s.manualHighlights || []) }))
+      });
+    }
+    function pushHistory() {
+      historyStack.push(snapshotState());
+      if (historyStack.length > 30) historyStack.shift();
+      redoStack = [];
+      saveAutoDraft();
+    }
+    function restoreSnapshot(str) {
+      const data = JSON.parse(str);
+      state.visuals = data.visuals.map(v => { const img = new Image(); img.src = v.dataUrl; return { ...v, img }; });
+      state.subtitles = data.subtitles
+        .filter(s => s.text && s.text.trim())
+        .map(s => ({ ...s, manualHighlights: new Set(s.manualHighlights || []) }));
+      recalcDuration(); renderTimeline(); renderFrame();
+    }
+    function undo() { if (historyStack.length) { redoStack.push(snapshotState()); restoreSnapshot(historyStack.pop()); } }
+    function redo() { if (redoStack.length) { historyStack.push(snapshotState()); restoreSnapshot(redoStack.pop()); } }
+
+    // ---------- ASPECT & MEDIA ----------
+    function changeAspectRatio(val) {
+      state.aspect = val;
+      if (val === '16:9') { canvas.width = 1280; canvas.height = 720; }
+      else { canvas.width = 720; canvas.height = 1280; }
+      renderFrame();
+    }
+
+    function sortVisualsByName() {
+      pushHistory();
+      state.visuals.sort((a, b) => naturalCompare(a.name, b.name));
+      packVisualsTight(false);
+    }
+
+    function packVisualsTight(record = true) {
+      if (record) pushHistory();
+      state.visuals.sort((a, b) => a.start - b.start);
+      let t = 0;
+      state.visuals.forEach(v => { v.start = t; t += v.duration; });
+      recalcDuration(); renderTimeline(); renderFrame();
+    }
+
+    function extendLastVisualToAudio() {
+      if (!state.visuals.length || !state.voiceBuffer) return;
+      pushHistory();
+      state.visuals.sort((a, b) => a.start - b.start);
+      const last = state.visuals[state.visuals.length - 1];
+      if (last.start < state.voiceBuffer.duration) {
+        last.duration = Math.max(1, state.voiceBuffer.duration - last.start);
+      }
+      recalcDuration(); renderTimeline(); renderFrame();
+    }
+
+    function handleImageUpload(e) {
+      const files = Array.from(e.target.files || []).sort((a, b) => naturalCompare(a.name, b.name));
+      if (!files.length) return;
+      pushHistory();
+      let loaded = 0;
+
+      const finishOne = () => {
+        loaded++;
+        if (loaded === files.length) {
+          state.visuals.sort((a, b) => naturalCompare(a.name, b.name));
+          let cur = 0;
+          state.visuals.forEach((v, i) => {
+            v.start = cur;
+            cur += v.duration;
+            if (v.mediaType !== 'video') {
+              v.motion = i % 2 === 0 ? 'zoom-out' : 'zoom-in';
+            }
+          });
+          recalcDuration(); renderTimeline(); renderFrame(); updateMediaSummary();
+        }
+      };
+
+      files.forEach(file => {
+        if (file.type.startsWith('video/')) {
+          const videoUrl = URL.createObjectURL(file);
+          const videoEl = document.createElement('video');
+          videoEl.src = videoUrl;
+          videoEl.playsInline = true;
+          videoEl.muted = true; // Muted by default so voiceover A1 stays clean
+          videoEl.preload = 'auto';
+          videoEl.crossOrigin = 'anonymous';
+
+          videoEl.onloadedmetadata = () => {
+            const vidDur = Math.max(0.5, videoEl.duration || 5);
+            videoEl.currentTime = Math.min(0.1, vidDur * 0.1);
+            videoEl.onseeked = () => {
+              let thumbUrl = '';
+              try {
+                const tc = document.createElement('canvas');
+                tc.width = 160;
+                tc.height = 90;
+                tc.getContext('2d').drawImage(videoEl, 0, 0, 160, 90);
+                thumbUrl = tc.toDataURL('image/jpeg', 0.65);
+              } catch (err) {}
+              videoEl.onseeked = null;
+              state.visuals.push({
+                id: 'v_' + Math.random().toString(36).slice(2, 9),
+                name: file.name,
+                mediaType: 'video',
+                videoEl,
+                videoUrl,
+                dataUrl: thumbUrl,
+                img: null,
+                sourceOffset: 0,
+                sourceDuration: vidDur,
+                muted: true,
+                volume: 1,
+                start: 0,
+                duration: vidDur,
+                fit: 'cover',
+                motion: 'none',
+                transType: 'push-left',
+                transDur: 0.5
+              });
+              finishOne();
+            };
+          };
+          videoEl.onerror = () => finishOne();
+        } else {
+          const reader = new FileReader();
+          reader.onload = ev => {
+            const img = new Image();
+            img.onload = () => {
+              state.visuals.push({
+                id: 'v_' + Math.random().toString(36).slice(2, 9),
+                name: file.name,
+                mediaType: 'image',
+                img,
+                dataUrl: ev.target.result,
+                start: 0,
+                duration: 5,
+                fit: 'cover',
+                motion: 'zoom-out',
+                transType: 'push-left',
+                transDur: 0.5
+              });
+              finishOne();
+            };
+            img.src = ev.target.result;
+          };
+          reader.readAsDataURL(file);
+        }
+      });
+      e.target.value = '';
+    }
+
+    async function handleVoiceoverUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      state.voiceName = file.name;
+      state.voiceUrl = URL.createObjectURL(file);
+      voiceAudio.src = state.voiceUrl;
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      state.voiceBuffer = await audioCtx.decodeAudioData(await file.arrayBuffer());
+      recalcDuration(); drawWaveform(); analyzeVoiceoverSegments(); updateMediaSummary();
+      e.target.value = '';
+    }
+
+    async function handleBGMUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      state.bgmName = file.name;
+      state.bgmUrl = URL.createObjectURL(file);
+      bgmAudio.src = state.bgmUrl;
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      state.bgmBuffer = await audioCtx.decodeAudioData(await file.arrayBuffer());
+      document.getElementById('bgm-bar').classList.remove('hidden');
+      document.getElementById('bgm-bar').textContent = '🎵 ' + file.name;
+      renderTimeline(); updateMediaSummary();
+      e.target.value = '';
+    }
+
+    function updateMediaSummary() {
+      document.getElementById('media-summary').textContent =
+        `ภาพ: ${state.visuals.length} รูป | เสียง: ${state.voiceName || '-'} | เพลง: ${state.bgmName || '-'}`;
+    }
+
+    function recalcDuration() {
+      const maxV = state.visuals.reduce((m, v) => Math.max(m, v.start + v.duration), 0);
+      const maxS = state.subtitles.reduce((m, s) => Math.max(m, s.start + s.duration), 0);
+      const maxA = state.voiceBuffer ? state.voiceBuffer.duration : 0;
+      state.duration = Math.max(10, maxV, maxS, maxA);
+      document.getElementById('duration-display').textContent = formatTime(state.duration);
+    }
+
+    // ---------- VOICE ANALYSIS ----------
+    function analyzeVoiceoverSegments() {
+      if (!state.voiceBuffer) return;
+      const threshold = parseFloat(document.getElementById('silence-threshold').value) || 0.03;
+      const data = state.voiceBuffer.getChannelData(0);
+      const sr = state.voiceBuffer.sampleRate;
+      const winSize = Math.floor(sr * 0.05);
+      const segments = [];
+      let inSpeech = false, segStart = 0, silenceRun = 0;
+
+      for (let i = 0; i < data.length; i += winSize) {
+        let sum = 0;
+        const end = Math.min(data.length, i + winSize);
+        for (let j = i; j < end; j++) sum += data[j] * data[j];
+        const rms = Math.sqrt(sum / (end - i));
+        const t = i / sr;
+        if (rms >= threshold) {
+          if (!inSpeech) { inSpeech = true; segStart = t; }
+          silenceRun = 0;
+        } else if (inSpeech) {
+          silenceRun += 0.05;
+          if (silenceRun >= 0.35) {
+            if (t - segStart >= 0.25) segments.push({ start: segStart, end: t - silenceRun * 0.5 });
+            inSpeech = false;
+          }
+        }
+      }
+      if (inSpeech) segments.push({ start: segStart, end: state.voiceBuffer.duration });
+      state.speechSegments = segments;
+      document.getElementById('speech-count-badge').textContent = `${segments.length} ช่วง`;
+    }
+
+    function analyzeVoiceoverAndSync() {
+      if (!state.voiceBuffer) { alert('กรุณานำเข้าไฟล์เสียงพากย์ (A1) ก่อนครับ'); return; }
+      pushHistory();
+      analyzeVoiceoverSegments();
+      if (document.getElementById('script-input').value.trim()) generateAutoSubtitles();
+
+      if (state.visuals.length > 0 && state.subtitles.length > 0) {
+        const total = state.voiceBuffer.duration;
+        state.visuals.forEach((v, i) => {
+          const subIdx = Math.floor((i / state.visuals.length) * state.subtitles.length);
+          const nextIdx = Math.floor(((i + 1) / state.visuals.length) * state.subtitles.length);
+          v.start = i === 0 ? 0 : state.subtitles[Math.min(subIdx, state.subtitles.length - 1)].start;
+          const endT = i === state.visuals.length - 1 ? total : state.subtitles[Math.min(nextIdx, state.subtitles.length - 1)].start;
+          v.duration = Math.max(1.0, endT - v.start);
+        });
+      }
+      recalcDuration(); renderTimeline(); renderFrame();
+    }
+
+    function drawWaveform() {
+      const wfCanvas = document.getElementById('waveform-canvas');
+      if (!state.voiceBuffer) return;
+      const offset = Math.max(0, getCenterOffset() - HEADER_W);
+      const waveW = Math.max(100, Math.ceil(state.voiceBuffer.duration * state.pxPerSec));
+      wfCanvas.width = offset + waveW + getCenterOffset(); wfCanvas.height = 48;
+      const wctx = wfCanvas.getContext('2d');
+      wctx.clearRect(0, 0, wfCanvas.width, 48);
+      wctx.fillStyle = 'rgba(16, 185, 129, 0.14)';
+      wctx.fillRect(offset, 0, waveW, 48);
+      const data = state.voiceBuffer.getChannelData(0);
+      const step = Math.ceil(data.length / waveW);
+      wctx.fillStyle = '#10b981';
+      for (let x = 0; x < waveW; x++) {
+        let max = 0;
+        const base = x * step;
+        for (let i = 0; i < step && base + i < data.length; i++) {
+          const val = Math.abs(data[base + i]);
+          if (val > max) max = val;
+        }
+        const h = Math.max(1, max * 44);
+        wctx.fillRect(offset + x, (48 - h) / 2, 1, h);
+      }
+    }
+
+    // ---------- SMART SUBTITLES ----------
+    function segmentThai(text) {
+      if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+        return Array.from(new Intl.Segmenter('th', { granularity: 'word' }).segment(text)).map(s => s.segment);
+      }
+      return text.split(/(\s+)/);
+    }
+
+    function balanceTwoLines(text) {
+      const clean = text.trim();
+      if (!clean) return [];
+      if (clean.length <= 36) return [clean];
+      const words = segmentThai(clean);
+      const half = clean.length / 2;
+      let acc = 0, bestIdx = 1, bestDiff = Infinity;
+      for (let i = 0; i < words.length - 1; i++) {
+        acc += words[i].length;
+        const tailWord = words[i].trim();
+        const penalty = TRAILING_STOP_WORDS.has(tailWord) ? 18 : 0;
+        const diff = Math.abs(acc - half) + penalty;
+        if (diff < bestDiff) { bestDiff = diff; bestIdx = i + 1; }
+      }
+      let l1 = words.slice(0, bestIdx).join('').trim();
+      let l2 = words.slice(bestIdx).join('').trim();
+      if (l2.length < 12 && clean.length <= 44) return [clean];
+      if (l2.length < 12 && bestIdx > 2) {
+        l1 = words.slice(0, bestIdx - 2).join('').trim();
+        l2 = words.slice(bestIdx - 2).join('').trim();
+      }
+      return l2 ? [l1, l2] : [l1];
+    }
+
+    function splitIntoBalancedChunks(rawText) {
+      const lines = rawText.split(/\n+/).map(l => l.trim()).filter(Boolean);
+      const chunks = [];
+      const TARGET_MAX = 72;
+      lines.forEach(line => {
+        const words = segmentThai(line);
+        let cur = '';
+        words.forEach(w => {
+          const next = cur + w;
+          const prevWord = cur.trim().split(/\s+/).pop() || '';
+          const shouldCut = next.length > TARGET_MAX && cur.trim().length > 24 && !TRAILING_STOP_WORDS.has(prevWord);
+          if (shouldCut) {
+            chunks.push(cur.trim());
+            cur = w.trimStart();
+          } else {
+            cur = next;
+          }
+        });
+        if (cur.trim()) chunks.push(cur.trim());
+      });
+      return chunks.filter(Boolean);
+    }
+
+    function generateAutoSubtitles() {
+      const raw = document.getElementById('script-input').value.trim();
+      if (!raw) { alert('กรุณาวางสคริปต์ก่อนครับ'); return; }
+      pushHistory();
+
+      const oldManualMap = new Map();
+      state.subtitles.forEach(s => {
+        if (s.manualHighlights && s.manualHighlights.size) oldManualMap.set(s.text, s.manualHighlights);
+      });
+
+      const chunks = splitIntoBalancedChunks(raw);
+      const totalChars = chunks.reduce((s, c) => s + Math.max(1, c.length), 0);
+      const totalDur = state.voiceBuffer ? state.voiceBuffer.duration : Math.max(state.duration, chunks.length * 3.0);
+
+      let cursor = 0;
+      const subs = chunks.map(chunk => {
+        const weight = Math.max(1, chunk.length) / totalChars;
+        const dur = Math.max(1.2, totalDur * weight);
+        const start = cursor;
+        cursor += dur;
+        return {
+          id: 's_' + Math.random().toString(36).slice(2, 9),
+          text: chunk,
+          lines: balanceTwoLines(chunk),
+          manualHighlights: oldManualMap.get(chunk) || new Set(),
+          start,
+          duration: dur
+        };
+      });
+
+      for (let i = 0; i < subs.length - 1; i++) {
+        subs[i].duration = Math.max(1.2, subs[i + 1].start - subs[i].start);
+      }
+
+      state.subtitles = subs.filter(s => s.text && s.text.trim().length > 0);
+      document.getElementById('sub-line-count').textContent = `${state.subtitles.length} ชุด`;
+      recalcDuration(); renderTimeline(); renderFrame();
+    }
+
+    function shiftAllSubtitles(delta) {
+      if (!state.subtitles.length) return;
+      pushHistory();
+      state.subtitles.forEach(s => { s.start = Math.max(0, s.start + delta); });
+      recalcDuration(); renderTimeline(); renderFrame();
+    }
+
+    function getEntitySpans(line, manualSet) {
+      const customRaw = document.getElementById('custom-keywords').value || '';
+      const customList = customRaw.split(',').map(s => s.trim()).filter(Boolean);
+      const allEntities = [...customList, ...BASE_ENTITIES, ...(manualSet ? Array.from(manualSet) : [])]
+        .filter(Boolean)
+        .sort((a, b) => b.length - a.length);
+
+      const spans = [];
+      allEntities.forEach(ent => {
+        let idx = line.indexOf(ent);
+        while (idx !== -1) {
+          const end = idx + ent.length;
+          const overlaps = spans.some(sp => !(end <= sp.start || idx >= sp.end));
+          if (!overlaps) spans.push({ start: idx, end });
+          idx = line.indexOf(ent, end);
+        }
+      });
+      return spans.sort((a, b) => a.start - b.start);
+    }
+
+    // ---------- TAP TO SYNC ----------
+    function toggleTapSync() {
+      if (!state.subtitles.length) { alert('สร้างซับก่อนใช้โหมด Tap-to-Sync ครับ'); return; }
+      state.tapSync.active = !state.tapSync.active;
+      const banner = document.getElementById('tap-sync-banner');
+      if (state.tapSync.active) {
+        state.tapSync.index = 0; banner.classList.remove('hidden'); seekTo(0); if (!state.isPlaying) togglePlay();
+      } else {
+        banner.classList.add('hidden'); if (state.isPlaying) togglePlay(); renderTimeline();
+      }
+    }
+
+    // ---------- TIMELINE ----------
+    function toggleRippleMode() {
+      state.rippleMode = !state.rippleMode;
+      const btn = document.getElementById('ripple-btn');
+      btn.textContent = state.rippleMode ? '🔗 Ripple: ON' : '🔗 Ripple: OFF';
+      btn.className = state.rippleMode
+        ? 'px-2 py-1 rounded bg-amber-400 text-black border border-amber-300 text-[10px] font-bold'
+        : 'px-2 py-1 rounded bg-[#1d2435] hover:bg-[#2a344c] text-slate-300 border border-[#323f59] text-[10px] font-bold';
+    }
+
+    function toggleSelectAll() {
+      const targetType = state.selected?.type || (state.visuals.length ? 'visual' : 'sub');
+      const items = targetType === 'visual' ? state.visuals : state.subtitles;
+      if (!items.length) return;
+      const allSelected = items.every(x => state.selectedIds.has(x.id));
+      state.selectedIds.clear();
+      if (!allSelected) {
+        items.forEach(x => state.selectedIds.add(x.id));
+        state.selected = { type: targetType, id: items[0].id };
+      } else {
+        state.selected = null;
+      }
+      updateInspector();
+      renderTimeline();
+    }
+
+    function applyRipple(type) {
+      if (!state.rippleMode) return;
+      const arr = type === 'visual' ? state.visuals : state.subtitles;
+      arr.sort((a, b) => a.start - b.start);
+      let cursor = 0;
+      arr.forEach(item => {
+        item.start = cursor;
+        cursor += item.duration;
+      });
+    }
+
+    function toggleLock(track) {
+      state.locks[track] = !state.locks[track];
+      document.getElementById('lock-' + track).textContent = state.locks[track] ? '🔒' : '🔓';
+    }
+
+    function renderTimeline() {
+      const halfVP = Math.max(HEADER_W, getCenterOffset());
+      const contentW = Math.ceil(state.duration * state.pxPerSec);
+      const trackOffset = Math.max(0, halfVP - HEADER_W);
+      const totalInnerW = halfVP + contentW + halfVP;
+      document.getElementById('timeline-inner').style.width = totalInnerW + 'px';
+
+      const rCanvas = document.getElementById('ruler-canvas');
+      rCanvas.width = totalInnerW;
+      const rctx = rCanvas.getContext('2d');
+      rctx.clearRect(0, 0, rCanvas.width, 24);
+      rctx.fillStyle = '#64748b'; rctx.font = '10px monospace';
+      const stepSec = state.pxPerSec >= 60 ? 1 : state.pxPerSec >= 25 ? 2 : 5;
+      for (let t = 0; t <= state.duration + 5; t += stepSec) {
+        const x = halfVP + t * state.pxPerSec;
+        rctx.fillRect(x, 14, 1, 10);
+        rctx.fillText(formatTime(t).slice(0, 5), x + 3, 12);
+      }
+
+      const laneT1 = document.getElementById('lane-t1');
+      laneT1.innerHTML = '';
+      state.subtitles.forEach(s => {
+        const el = document.createElement('div');
+        el.className = 'clip-item bg-amber-500/25 border-amber-400/60 text-amber-100 text-[10px] px-3';
+        if (state.selectedIds.has(s.id) || (state.selected?.type === 'sub' && state.selected?.id === s.id)) el.classList.add('selected');
+        el.style.left = (trackOffset + s.start * state.pxPerSec) + 'px';
+        el.style.width = Math.max(24, s.duration * state.pxPerSec) + 'px';
+        el.innerHTML = `<span class="truncate pointer-events-none">${s.lines.join(' / ')}</span>
+                        <div class="trim-handle trim-left"></div><div class="trim-handle trim-right"></div>`;
+        bindClipEvents(el, 'sub', s);
+        laneT1.appendChild(el);
+      });
+
+      const laneV1 = document.getElementById('lane-v1');
+      laneV1.innerHTML = '';
+      const sortedV = [...state.visuals].sort((a, b) => a.start - b.start);
+      sortedV.forEach((v, idx) => {
+        const el = document.createElement('div');
+        const isVid = v.mediaType === 'video';
+        el.className = `clip-item ${isVid ? 'bg-indigo-600/35 border-indigo-400/70 text-indigo-100' : 'bg-blue-600/30 border-blue-400/60 text-blue-100'} text-[10px] px-3`;
+        if (state.selectedIds.has(v.id) || (state.selected?.type === 'visual' && state.selected?.id === v.id)) el.classList.add('selected');
+        el.style.left = (trackOffset + v.start * state.pxPerSec) + 'px';
+        el.style.width = Math.max(30, v.duration * state.pxPerSec) + 'px';
+        const thumb = v.dataUrl ? `<img src="${v.dataUrl}" class="h-full w-10 object-cover rounded-sm mr-1.5 pointer-events-none shrink-0" />` : '';
+        const badge = isVid ? '🎬 ' : '';
+        el.innerHTML = `${thumb}<div class="truncate pointer-events-none flex-1"><div>${badge}${v.name}</div><div class="text-[9px] text-amber-300">${v.duration.toFixed(1)}s</div></div>
+                        <div class="trim-handle trim-left"></div><div class="trim-handle trim-right"></div>`;
+        bindClipEvents(el, 'visual', v);
+        laneV1.appendChild(el);
+
+        if (idx > 0) {
+          const prev = sortedV[idx - 1];
+          if (Math.abs(v.start - (prev.start + prev.duration)) <= 1.0) {
+            const tb = document.createElement('button');
+            tb.className = 'trans-btn';
+            tb.style.left = (trackOffset + v.start * state.pxPerSec) + 'px';
+            tb.textContent = v.transType === 'none' ? '|' : '↔';
+            tb.onclick = ev => { ev.stopPropagation(); state.transTarget = v.id; document.getElementById('trans-modal').classList.remove('hidden'); };
+            laneV1.appendChild(tb);
+          }
+        }
+      });
+
+      if (state.bgmBuffer) {
+        const bgmBar = document.getElementById('bgm-bar');
+        bgmBar.style.left = trackOffset + 'px';
+        bgmBar.style.width = (state.duration * state.pxPerSec) + 'px';
+      }
+      drawWaveform(); updatePlayheadUI();
+    }
+
+    function bindClipEvents(el, type, item) {
+      el.onmousedown = ev => {
+        ev.stopPropagation();
+        if (type === 'sub' && state.locks.t1) return;
+        selectItem(type, item.id);
+        const trackOffset = Math.max(0, getCenterOffset() - HEADER_W);
+        const isLeft = ev.target.classList.contains('trim-left');
+        const isRight = ev.target.classList.contains('trim-right');
+        const startX = ev.clientX, origStart = item.start, origDur = item.duration;
+        pushHistory();
+
+        const onMove = mv => {
+          const dt = (mv.clientX - startX) / state.pxPerSec;
+          if (isLeft) {
+            const ns = Math.max(0, Math.min(origStart + origDur - 0.5, origStart + dt));
+            item.duration = origDur + (origStart - ns);
+            item.start = ns;
+          } else if (isRight) {
+            item.duration = Math.max(0.5, origDur + dt);
+          } else {
+            item.start = Math.max(0, origStart + dt);
+          }
+          el.style.left = (trackOffset + item.start * state.pxPerSec) + 'px';
+          el.style.width = Math.max(24, item.duration * state.pxPerSec) + 'px';
+          trimTooltip.style.left = (mv.clientX + 12) + 'px';
+          trimTooltip.style.top = (mv.clientY - 28) + 'px';
+          trimTooltip.textContent = item.duration.toFixed(1) + 's';
+          trimTooltip.style.display = 'block';
+          updateInspector(); renderFrame();
+        };
+        const onUp = () => {
+          window.removeEventListener('mousemove', onMove);
+          window.removeEventListener('mouseup', onUp);
+          trimTooltip.style.display = 'none';
+          if (state.rippleMode && (isLeft || isRight)) applyRipple(type);
+          recalcDuration(); renderTimeline();
+        };
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onUp);
+      };
+    }
+
+    tlScroll.addEventListener('scroll', () => {
+      if (isProgrammaticScroll || state.isPlaying) return;
+      const newTime = Math.max(0, Math.min(state.duration, tlScroll.scrollLeft / state.pxPerSec));
+      state.currentTime = newTime;
+      if (state.voiceUrl) voiceAudio.currentTime = newTime;
+      if (state.bgmUrl && bgmAudio.duration) bgmAudio.currentTime = newTime % bgmAudio.duration;
+      document.getElementById('timecode-display').textContent = formatTime(newTime);
+      renderFrame();
+    });
+
+    tlScroll.addEventListener('wheel', e => {
+      if (e.ctrlKey) {
+        e.preventDefault();
+        state.pxPerSec = Math.max(10, Math.min(140, state.pxPerSec + (e.deltaY < 0 ? 6 : -6)));
+        document.getElementById('zoom-slider').value = state.pxPerSec;
+        renderTimeline();
+      } else if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault();
+        tlScroll.scrollLeft += e.deltaY * 1.1;
+      }
+    }, { passive: false });
+
+    function scrollTimelineEdge(w) { seekTo(w === 'start' ? 0 : state.duration); }
+    document.getElementById('ruler-canvas').addEventListener('mousedown', e => {
+      const rect = e.target.getBoundingClientRect();
+      const halfVP = getCenterOffset();
+      const clickedTime = (e.clientX - rect.left + tlScroll.scrollLeft - halfVP) / state.pxPerSec;
+      seekTo(Math.max(0, Math.min(state.duration, clickedTime)));
+    });
+
+    // ---------- INSPECTOR ----------
+    function selectItem(type, id) {
+      state.selected = { type, id };
+      state.selectedIds.clear();
+      state.selectedIds.add(id);
+      updateInspector();
+      renderTimeline();
+    }
+
+    function updateInspector() {
+      const empty = document.getElementById('inspector-empty');
+      const vBox = document.getElementById('inspector-visual');
+      const sBox = document.getElementById('inspector-sub');
+      if (!empty || !vBox || !sBox) return;
+      empty.classList.add('hidden');
+      vBox.classList.add('hidden');
+      sBox.classList.add('hidden');
+      if (!state.selected) {
+        empty.classList.remove('hidden');
+        return;
+      }
+      if (state.selected.type === 'visual') {
+        const v = state.visuals.find(x => x.id === state.selected.id);
+        if (!v) return;
+        vBox.classList.remove('hidden');
+        document.getElementById('insp-v-name').textContent = (v.mediaType === 'video' ? '🎬 ' : '') + v.name;
+        document.getElementById('insp-v-dur').textContent = v.duration.toFixed(1) + 's';
+        document.getElementById('insp-v-fit').value = v.fit;
+        document.getElementById('insp-v-motion').value = v.motion;
+        const vidAudioBox = document.getElementById('insp-video-audio');
+        if (v.mediaType === 'video') {
+          vidAudioBox.classList.remove('hidden');
+          const isMuted = v.muted !== false;
+          const vol = typeof v.volume === 'number' ? v.volume : 0;
+          document.getElementById('insp-v-muted').checked = isMuted;
+          document.getElementById('insp-v-volume').value = vol;
+          document.getElementById('insp-v-vol-val').textContent = Math.round(vol * 100) + '%';
+        } else {
+          vidAudioBox.classList.add('hidden');
+        }
+      } else {
+        const s = state.subtitles.find(x => x.id === state.selected.id);
+        if (!s) return;
+        sBox.classList.remove('hidden');
+        document.getElementById('insp-s-text').value = s.text;
+        document.getElementById('insp-s-dur').textContent = s.duration.toFixed(1) + 's';
+        renderHighlightTokens(s);
+      }
+    }
+
+    function renderHighlightTokens(s) {
+      const box = document.getElementById('insp-s-tokens');
+      if (!box) return;
+      box.innerHTML = '';
+      segmentThai(s.text).map(w => w.trim()).filter(Boolean).forEach(w => {
+        const btn = document.createElement('button');
+        const active = s.manualHighlights && s.manualHighlights.has(w);
+        btn.className = `px-1.5 py-0.5 rounded text-[11px] border ${active ? 'bg-amber-400 text-black border-amber-300 font-bold' : 'bg-[#0f131c] text-slate-300 border-[#2e3852]'}`;
+        btn.textContent = w;
+        btn.onclick = () => {
+          pushHistory();
+          if (!s.manualHighlights) s.manualHighlights = new Set();
+          if (s.manualHighlights.has(w)) s.manualHighlights.delete(w);
+          else s.manualHighlights.add(w);
+          renderHighlightTokens(s);
+          renderFrame();
+        };
+        box.appendChild(btn);
+      });
+    }
+
+    function updateSelectedVisual(k, val) {
+      const v = state.visuals.find(x => x.id === state.selected?.id);
+      if (!v) return;
+      pushHistory();
+      v[k] = val;
+      if (v.mediaType === 'video' && v.videoEl) {
+        if (k === 'muted') v.videoEl.muted = val;
+        if (k === 'volume') v.videoEl.volume = val;
+      }
+      renderFrame();
+    }
+
+    function updateSelectedSubText(val) {
+      const s = state.subtitles.find(x => x.id === state.selected?.id);
+      if (!s) return;
+      s.text = val;
+      s.lines = balanceTwoLines(val);
+      renderHighlightTokens(s);
+      renderTimeline();
+      renderFrame();
+    }
+
+    function nudgeSelectedDuration(d) {
+      if (!state.selected) return;
+      pushHistory();
+      const targetIds = state.selectedIds.size > 0 ? Array.from(state.selectedIds) : [state.selected.id];
+      const arr = state.selected.type === 'visual' ? state.visuals : state.subtitles;
+      arr.forEach(item => {
+        if (targetIds.includes(item.id)) {
+          item.duration = Math.max(0.5, item.duration + d);
+        }
+      });
+      if (state.rippleMode) applyRipple(state.selected.type);
+      recalcDuration();
+      updateInspector();
+      renderTimeline();
+      renderFrame();
+    }
+
+    function deleteSelected() {
+      if (!state.selected && state.selectedIds.size === 0) return;
+      pushHistory();
+      const targetType = state.selected?.type || 'visual';
+      const ids = state.selectedIds.size > 0 ? state.selectedIds : new Set([state.selected.id]);
+      if (targetType === 'visual') {
+        state.visuals.forEach(x => {
+          if (ids.has(x.id) && x.mediaType === 'video' && x.videoEl) x.videoEl.pause();
+        });
+        state.visuals = state.visuals.filter(x => !ids.has(x.id));
+      } else {
+        state.subtitles = state.subtitles.filter(x => !ids.has(x.id));
+      }
+      state.selected = null;
+      state.selectedIds.clear();
+      if (state.rippleMode) applyRipple(targetType);
+      recalcDuration();
+      updateInspector();
+      renderTimeline();
+      renderFrame();
+    }
+
+    function duplicateSelected() {
+      if (!state.selected || state.selected.type !== 'visual') return;
+      pushHistory();
+      const v = state.visuals.find(x => x.id === state.selected.id);
+      if (v) {
+        const clone = { ...v, id: 'v_' + Math.random().toString(36).slice(2, 9), start: v.start + v.duration };
+        state.visuals.push(clone);
+      }
+      recalcDuration();
+      renderTimeline();
+      renderFrame();
+    }
+
+    function openAllTransitionModal() {
+      state.transTarget = 'all';
+      document.getElementById('trans-modal')?.classList.remove('hidden');
+    }
+
+    function applyTransitionChoice(type) {
+      pushHistory();
+      const dur = parseFloat(document.getElementById('trans-dur-select')?.value) || 0.5;
+      if (state.transTarget === 'all') state.visuals.forEach(v => { v.transType = type; v.transDur = dur; });
+      else {
+        const v = state.visuals.find(x => x.id === state.transTarget);
+        if (v) { v.transType = type; v.transDur = dur; }
+      }
+      document.getElementById('trans-modal')?.classList.add('hidden');
+      renderTimeline();
+      renderFrame();
+    }
+
+    function applyMotionAll(mode) {
+      pushHistory();
+      state.visuals.forEach((v, i) => {
+        if (v.mediaType !== 'video') {
+          v.motion = mode === 'alt' ? (i % 2 === 0 ? 'zoom-out' : 'zoom-in') : mode;
+        }
+      });
+      renderFrame();
+    }
+
+    function splitAtPlayhead() {
+      const t = state.currentTime;
+      pushHistory();
+      const v = state.visuals.find(x => t > x.start + 0.2 && t < x.start + x.duration - 0.2);
+      if (v) {
+        const l = t - v.start;
+        const r = v.duration - l;
+        v.duration = l;
+        const rightClone = {
+          ...v,
+          id: 'v_' + Math.random().toString(36).slice(2, 9),
+          start: t,
+          duration: r
+        };
+        if (v.mediaType === 'video') {
+          rightClone.sourceOffset = (v.sourceOffset || 0) + l;
+        }
+        state.visuals.push(rightClone);
+      }
+      renderTimeline();
+      renderFrame();
+    }
+
+    // ---------- DIRECT CANVAS DRAG FOR SUBTITLE POSITION ----------
+    function updateSubPosFromMouse(e) {
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      let xp = ((e.clientX - rect.left) / rect.width) * 100;
+      let yp = ((e.clientY - rect.top) / rect.height) * 100;
+      xp = snapCenter(Math.max(15, Math.min(85, Math.round(xp))));
+      yp = snapCenter(Math.max(10, Math.min(94, Math.round(yp))));
+      state.subStyle.xPercent = xp;
+      state.subStyle.yPercent = yp;
+      document.getElementById('sub-x-slider').value = xp;
+      document.getElementById('sub-y-slider').value = yp;
+      document.getElementById('sub-x-val').textContent = xp + '%';
+      document.getElementById('sub-y-val').textContent = yp + '%';
+      renderFrame();
+    }
+
+    canvas.addEventListener('mousedown', e => {
+      state.draggingSub = true;
+      state.showGuides = true;
+      updateSubPosFromMouse(e);
+    });
+    window.addEventListener('mousemove', e => {
+      if (!state.draggingSub) return;
+      updateSubPosFromMouse(e);
+    });
+    window.addEventListener('mouseup', () => {
+      if (!state.draggingSub) return;
+      state.draggingSub = false;
+      state.showGuides = false;
+      saveStylePreset();
+      renderFrame();
+    });
+
+    // ---------- RENDERER ----------
+    function drawMediaFitted(v, prog, offsetX = 0, alpha = 1) {
+      if (!v) return;
+      const isVid = v.mediaType === 'video' && v.videoEl;
+      const source = isVid ? v.videoEl : v.img;
+      const sw = isVid ? source.videoWidth : source?.width;
+      const sh = isVid ? source.videoHeight : source?.height;
+      if (!source || !sw || !sh) return;
+
+      const cw = canvas.width, ch = canvas.height;
+      ctx.save(); ctx.globalAlpha = alpha; ctx.translate(offsetX, 0);
+      let scale = 1, panX = 0;
+      const motion = v.motion || 'none';
+      if (motion === 'zoom-in') scale = 1 + prog * 0.1;
+      else if (motion === 'zoom-out') scale = 1.1 - prog * 0.1;
+      else if (motion === 'pan-left') { scale = 1.08; panX = -cw * 0.03 * prog; }
+      else if (motion === 'pan-right') { scale = 1.08; panX = cw * 0.03 * prog; }
+      if (v.fit === 'blur') {
+        const br = Math.max(cw / sw, ch / sh);
+        ctx.filter = 'blur(18px) brightness(0.6)';
+        ctx.drawImage(source, (cw - sw * br) / 2, (ch - sh * br) / 2, sw * br, sh * br);
+        ctx.filter = 'none';
+      }
+      const r = v.fit === 'cover' ? Math.max(cw / sw, ch / sh) : Math.min(cw / sw, ch / sh);
+      const dw = sw * r * scale, dh = sh * r * scale;
+      ctx.drawImage(source, (cw - dw) / 2 + panX, (ch - dh) / 2, dw, dh);
+      ctx.restore();
+    }
+
+    function syncActiveVideoTime(v, t) {
+      if (!v || v.mediaType !== 'video' || !v.videoEl) return;
+      const target = Math.max(0, Math.min((v.sourceDuration || 9999) - 0.05, (v.sourceOffset || 0) + (t - v.start)));
+      v.videoEl.muted = v.muted !== false;
+      v.videoEl.volume = v.volume ?? 1;
+      if (state.isPlaying) {
+        if (Math.abs(v.videoEl.currentTime - target) > 0.25) v.videoEl.currentTime = target;
+        if (v.videoEl.paused) v.videoEl.play().catch(() => {});
+      } else {
+        if (!v.videoEl.paused) v.videoEl.pause();
+        if (Math.abs(v.videoEl.currentTime - target) > 0.05) v.videoEl.currentTime = target;
+      }
+    }
+
+    function renderFrame(isExport = false) {
+      const cw = canvas.width, ch = canvas.height;
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cw, ch);
+
+      const t = state.currentTime;
+      const sortedV = [...state.visuals].sort((a, b) => a.start - b.start);
+      const curIdx = sortedV.findIndex(v => t >= v.start && t < v.start + v.duration);
+
+      // Pause any video clips not currently active
+      sortedV.forEach((v, i) => {
+        if (v.mediaType === 'video' && v.videoEl && i !== curIdx && !v.videoEl.paused) {
+          v.videoEl.pause();
+        }
+      });
+
+      if (curIdx >= 0) {
+        const v = sortedV[curIdx];
+        syncActiveVideoTime(v, t);
+        const prog = (t - v.start) / Math.max(0.01, v.duration);
+        const trDur = v.transType !== 'none' ? Math.min(v.transDur, v.duration * 0.4) : 0;
+        if (curIdx > 0 && t - v.start < trDur) {
+          const prev = sortedV[curIdx - 1];
+          const tp = (t - v.start) / trDur;
+          if (v.transType === 'push-left') { drawMediaFitted(prev, 1, -cw * tp); drawMediaFitted(v, prog, cw * (1 - tp)); }
+          else if (v.transType === 'push-right') { drawMediaFitted(prev, 1, cw * tp); drawMediaFitted(v, prog, -cw * (1 - tp)); }
+          else { drawMediaFitted(prev, 1, 0, 1); drawMediaFitted(v, prog, 0, tp); }
+        } else {
+          drawMediaFitted(v, prog, 0, 1);
+        }
+      }
+
+      // Subtitle (NEVER draw empty black box!)
+      const sub = state.subtitles.find(s => t >= s.start && t < s.start + s.duration);
+      const validLines = sub && sub.lines ? sub.lines.map(l => l.trim()).filter(Boolean) : [];
+      if (validLines.length > 0) {
+        let fontSize = state.subStyle.fontSize;
+        ctx.font = `700 ${fontSize}px "Kanit", "Prompt", "Noto Sans Lao", sans-serif`;
+        const maxAllowedW = cw * 0.88;
+        let maxW = Math.max(...validLines.map(l => ctx.measureText(l).width));
+        if (maxW > maxAllowedW) {
+          fontSize = Math.max(18, Math.floor(fontSize * (maxAllowedW / maxW)));
+          ctx.font = `700 ${fontSize}px "Kanit", "Prompt", "Noto Sans Lao", sans-serif`;
+          maxW = Math.max(...validLines.map(l => ctx.measureText(l).width));
+        }
+
+        ctx.textBaseline = 'middle';
+        const lineHeight = fontSize * 1.32;
+        const totalH = validLines.length * lineHeight;
+        const centerX = (cw * state.subStyle.xPercent) / 100;
+        const centerY = (ch * state.subStyle.yPercent) / 100;
+
+        if (state.subStyle.bgBox) {
+          ctx.fillStyle = 'rgba(0,0,0,0.62)';
+          ctx.beginPath();
+          ctx.roundRect(centerX - maxW / 2 - 22, centerY - totalH / 2 - 12, maxW + 44, totalH + 24, 12);
+          ctx.fill();
+        }
+
+        validLines.forEach((line, li) => {
+          const y = centerY - totalH / 2 + lineHeight * (li + 0.5);
+          const spans = getEntitySpans(line, sub.manualHighlights);
+          const lineW = ctx.measureText(line).width;
+          let x = centerX - lineW / 2;
+
+          ctx.lineWidth = Math.max(4, fontSize * 0.14);
+          ctx.strokeStyle = '#000';
+          ctx.lineJoin = 'round';
+
+          let pos = 0;
+          const drawSeg = (str, color) => {
+            if (!str) return;
+            ctx.strokeText(str, x, y);
+            ctx.fillStyle = color;
+            ctx.fillText(str, x, y);
+            x += ctx.measureText(str).width;
+          };
+          spans.forEach(sp => {
+            drawSeg(line.slice(pos, sp.start), '#ffffff');
+            drawSeg(line.slice(sp.start, sp.end), '#facc15');
+            pos = sp.end;
+          });
+          drawSeg(line.slice(pos), '#ffffff');
+        });
+      }
+
+      // Center Snap & Safe Zone Guides
+      if (state.showGuides && !isExport) {
+        ctx.save();
+        ctx.setLineDash([8, 6]);
+        ctx.lineWidth = 2;
+        if (state.subStyle.xPercent === 50) {
+          ctx.strokeStyle = '#38bdf8';
+          ctx.beginPath(); ctx.moveTo(cw / 2, 0); ctx.lineTo(cw / 2, ch); ctx.stroke();
+        }
+        if (state.subStyle.yPercent === 50) {
+          ctx.strokeStyle = '#38bdf8';
+          ctx.beginPath(); ctx.moveTo(0, ch / 2); ctx.lineTo(cw, ch / 2); ctx.stroke();
+        }
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.4)';
+        ctx.strokeRect(cw * 0.06, ch * 0.06, cw * 0.88, ch * 0.88);
+        ctx.restore();
+      }
+    }
+
+    // ---------- PLAYBACK ----------
+    let lastFrameTime = 0;
+    function togglePlay() {
+      state.isPlaying = !state.isPlaying;
+      document.getElementById('play-btn').textContent = state.isPlaying ? '⏸' : '▶';
+      if (state.isPlaying) {
+        lastFrameTime = performance.now();
+        if (state.voiceUrl) { voiceAudio.currentTime = state.currentTime; voiceAudio.playbackRate = state.playbackRate; voiceAudio.play().catch(()=>{}); }
+        if (state.bgmUrl) { bgmAudio.currentTime = state.currentTime % (bgmAudio.duration || 1); bgmAudio.play().catch(()=>{}); }
+        requestAnimationFrame(tick);
+      } else {
+        voiceAudio.pause();
+        bgmAudio.pause();
+        state.visuals.forEach(v => { if (v.mediaType === 'video' && v.videoEl) v.videoEl.pause(); });
+      }
+    }
+    function tick(now) {
+      if (!state.isPlaying) return;
+      state.currentTime += ((now - lastFrameTime) / 1000) * state.playbackRate;
+      lastFrameTime = now;
+      if (state.bgmUrl) {
+        const duck = document.getElementById('ducking-toggle').checked;
+        const speaking = state.speechSegments.some(s => state.currentTime >= s.start && state.currentTime <= s.end);
+        bgmAudio.volume = duck && speaking ? state.bgmVolume * 0.35 : state.bgmVolume;
+      }
+      if (state.currentTime >= state.duration) { state.currentTime = state.duration; togglePlay(); }
+      updatePlayheadUI(); renderFrame(); requestAnimationFrame(tick);
+    }
+    function seekTo(t) {
+      state.currentTime = Math.max(0, Math.min(state.duration, t));
+      if (state.voiceUrl) voiceAudio.currentTime = state.currentTime;
+      updatePlayheadUI(); renderFrame();
+    }
+    function updatePlayheadUI() {
+      isProgrammaticScroll = true;
+      tlScroll.scrollLeft = state.currentTime * state.pxPerSec;
+      document.getElementById('timecode-display').textContent = formatTime(state.currentTime);
+      requestAnimationFrame(() => { isProgrammaticScroll = false; });
+    }
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60), s = sec % 60;
+      return `${String(m).padStart(2, '0')}:${s.toFixed(1).padStart(4, '0')}`;
+    }
+
+    // ---------- KEYBOARD ----------
+    window.addEventListener('keydown', e => {
+      if (['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (state.tapSync.active && state.tapSync.index < state.subtitles.length) {
+          const i = state.tapSync.index;
+          if (i > 0) state.subtitles[i - 1].duration = Math.max(0.5, state.currentTime - state.subtitles[i - 1].start);
+          state.subtitles[i].start = state.currentTime;
+          state.tapSync.index++; renderTimeline();
+        } else togglePlay();
+      } else if (e.key === 'Escape' && state.tapSync.active) toggleTapSync();
+      else if (e.key.toLowerCase() === 's' && !e.ctrlKey) splitAtPlayhead();
+      else if (e.key === 'Delete') deleteSelected();
+      else if (e.ctrlKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+      else if (e.ctrlKey && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
+    });
+
+    // ---------- EXPORT ----------
+    let exportBlobUrl = null;
+    function openExportModal() {
+      const lastV = state.visuals.reduce((m, v) => Math.max(m, v.start + v.duration), 0);
+      const warn = state.voiceBuffer && lastV + 0.5 < state.voiceBuffer.duration
+        ? `<div class="text-amber-300 mt-1">⚠ ภาพจบก่อนเสียง ${(state.voiceBuffer.duration - lastV).toFixed(1)}s (กด "ยืดภาพสุดท้ายให้จบพร้อมเสียงพากย์" ได้)</div>` : '';
+      document.getElementById('pre-export-summary').innerHTML =
+        `รูปภาพ: <b>${state.visuals.length}</b> • ซับไตเติล: <b>${state.subtitles.length}</b> ชุด • ความยาวรวม: <b>${formatTime(state.duration)}</b>${warn}`;
+      document.getElementById('export-modal').classList.remove('hidden');
+      document.getElementById('export-setup').classList.remove('hidden');
+      document.getElementById('export-progress').classList.add('hidden');
+      document.getElementById('export-result').classList.add('hidden');
+    }
+    function closeExportModal() { document.getElementById('export-modal').classList.add('hidden'); }
+    function pickMime() {
+      for (const m of ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm']) {
+        if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m;
+      }
+      return '';
+    }
+    async function startExport() {
+      if (state.isPlaying) togglePlay();
+      await document.fonts.ready;
+      document.getElementById('export-setup').classList.add('hidden');
+      document.getElementById('export-progress').classList.remove('hidden');
+      const mime = pickMime();
+      const stream = canvas.captureStream(30);
+      const mixCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const dest = mixCtx.createMediaStreamDestination();
+      if (state.voiceBuffer) { const s = mixCtx.createBufferSource(); s.buffer = state.voiceBuffer; s.connect(dest); s.start(0); }
+      if (state.bgmBuffer) { const b = mixCtx.createBufferSource(); b.buffer = state.bgmBuffer; b.loop = true; const g = mixCtx.createGain(); g.gain.value = state.bgmVolume; b.connect(g); g.connect(dest); b.start(0); }
+      dest.stream.getAudioTracks().forEach(tr => stream.addTrack(tr));
+      let rec; try { rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); } catch { rec = new MediaRecorder(stream); }
+      const chunks = [];
+      rec.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+      rec.onstop = () => {
+        const ext = (rec.mimeType || '').includes('mp4') ? 'mp4' : 'webm';
+        if (exportBlobUrl) URL.revokeObjectURL(exportBlobUrl);
+        exportBlobUrl = URL.createObjectURL(new Blob(chunks, { type: rec.mimeType || 'video/webm' }));
+        document.getElementById('export-video-preview').src = exportBlobUrl;
+        const dl = document.getElementById('export-download-link');
+        dl.href = exportBlobUrl; dl.download = `phonevilai_cut_pro.${ext}`;
+        document.getElementById('export-progress').classList.add('hidden');
+        document.getElementById('export-result').classList.remove('hidden');
+        mixCtx.close().catch(()=>{});
+      };
+      rec.start();
+      const total = state.duration, t0 = performance.now();
+      const step = () => {
+        const el = (performance.now() - t0) / 1000;
+        if (el >= total) { state.currentTime = total; renderFrame(true); rec.stop(); return; }
+        state.currentTime = el; renderFrame(true);
+        const pct = Math.min(99, Math.round((el / total) * 100));
+        document.getElementById('export-bar').style.width = pct + '%';
+        document.getElementById('export-status-text').textContent = `กำลังเรนเดอร์... ${pct}%`;
+        requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }
+
+    // ---------- AUTO-SAVE ----------
+    function snapshotState() {
+      return JSON.stringify({
+        visuals: state.visuals.map(v => ({
+          ...v,
+          img: null,
+          videoEl: null,
+          videoUrl: null,
+          // Skip giant base64 video payloads in localStorage
+          dataUrl: v.mediaType === 'video' ? '' : v.dataUrl
+        })),
+        subtitles: state.subtitles.map(s => ({ ...s, manualHighlights: Array.from(s.manualHighlights || []) }))
+      });
+    }
+
+    function saveAutoDraft() {
+      try {
+        localStorage.setItem('phonevilai_cut_pro_draft', snapshotState());
+        const st = document.getElementById('autosave-status');
+        if (st) {
+          st.textContent = '● บันทึกอัตโนมัติ ' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+        }
+      } catch (e) {
+        const st = document.getElementById('autosave-status');
+        if (st) st.textContent = '● ข้ามการบันทึกอัตโนมัติ (ไฟล์มีขนาดใหญ่)';
+      }
+    }
+    function saveProjectJSON() {
+      try {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([snapshotState()], { type: 'application/json' }));
+        a.download = 'phonevilai_project.json';
+        a.click();
+      } catch (e) {}
+    }
+    function loadProjectJSON(e) {
+      const f = e.target.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = ev => { try { restoreSnapshot(ev.target.result); } catch (err) {} };
+      r.readAsText(f);
+    }
+
+    // INIT
+    (function init() {
+      try {
+        const preset = localStorage.getItem('pv_sub_style');
+        if (preset) {
+          Object.assign(state.subStyle, JSON.parse(preset));
+          document.getElementById('sub-font-slider').value = state.subStyle.fontSize;
+          document.getElementById('sub-font-val').textContent = state.subStyle.fontSize + 'px';
+          document.getElementById('sub-x-slider').value = state.subStyle.xPercent;
+          document.getElementById('sub-y-slider').value = state.subStyle.yPercent;
+          document.getElementById('sub-x-val').textContent = state.subStyle.xPercent + '%';
+          document.getElementById('sub-y-val').textContent = state.subStyle.yPercent + '%';
+          document.getElementById('sub-bg-check').checked = state.subStyle.bgBox;
+        }
+        const draft = localStorage.getItem('phonevilai_cut_pro_draft');
+        if (draft) restoreSnapshot(draft);
+      } catch (e) {}
+      renderTimeline();
+      renderFrame();
+      if (typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(() => renderTimeline()).observe(tlScroll);
+      }
+      window.addEventListener('resize', () => renderTimeline());
+    })();
+  </script>
+</body>
+</html>
